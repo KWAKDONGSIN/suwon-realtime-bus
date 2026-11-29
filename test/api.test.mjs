@@ -45,15 +45,15 @@ test('밀리초 시각과 시각 없음', () => {
   assert.equal(toFix({ id: 'pp-s10e-test', lat: 1, lon: 1 }, dev, now).fix.t, now);
 });
 
-test('보관: 시간순·중복 제거·최근 20개', () => {
+test('보관: 시간순·중복 제거·최근 KEEP개', () => {
   let list = [];
-  for (let i = 0; i < 25; i++) list = addFix(list, { t: i });
+  for (let i = 0; i < KEEP + 5; i++) list = addFix(list, { t: i });
   assert.equal(list.length, KEEP);
   assert.deepEqual(list.map((f) => f.t).slice(0, 2), [5, 6]);
-  list = addFix(list, { t: 30 });
-  list = addFix(list, { t: 26 }); // 늦게 온 옛 위치도 순서대로 들어가고 새 위치는 남는다
-  list = addFix(list, { t: 30, x: 1 }); // 같은 시각은 하나만
-  assert.deepEqual(list.map((f) => f.t).slice(-3), [24, 26, 30]);
+  list = addFix(list, { t: KEEP + 10 });
+  list = addFix(list, { t: KEEP + 6 }); // 늦게 온 옛 위치도 순서대로 들어가고 새 위치는 남는다
+  list = addFix(list, { t: KEEP + 10, x: 1 }); // 같은 시각은 하나만
+  assert.deepEqual(list.map((f) => f.t).slice(-3), [KEEP + 4, KEEP + 6, KEEP + 10]);
   assert.equal(list[list.length - 1].x, 1);
 });
 

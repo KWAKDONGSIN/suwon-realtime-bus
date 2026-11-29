@@ -10,7 +10,7 @@ export class BusHub extends DurableObject {
   async fetch(req) {
     const nowSec = Date.now() / 1000;
     const all = (await this.ctx.storage.get('fixes')) || {};
-    if (req.method === 'GET') return json({ serverTime: Math.round(nowSec), buses: recent(all, nowSec) });
+    if (req.method === 'GET') return json({ serverTime: Math.round(nowSec), buses: new URL(req.url).pathname === '/history' ? all : recent(all, nowSec) });
     const { fixes } = await req.json();
     for (const f of fixes) all[f.busId] = addFix(all[f.busId] || [], f);
     await this.ctx.storage.put('fixes', all);
@@ -23,6 +23,11 @@ export default {
     const url = new URL(req.url);
     const hub = env.BUS_HUB.get(env.BUS_HUB.idFromName('main'));
     if (url.pathname === '/api/v1/buses' && req.method === 'GET') return hub.fetch('https://hub/');
+    // 시험 분석용 전체 기록. 이동 경로가 담기므로 비밀 키(HISTORY_KEY)가 맞을 때만 준다
+    if (url.pathname === '/api/v1/history' && req.method === 'GET') {
+      if (!env.HISTORY_KEY || req.headers.get('x-history-key') !== env.HISTORY_KEY) return json({ error: 'forbidden' }, 403);
+      return hub.fetch('https://hub/history');
+    }
     if (url.pathname === '/api/v1/osmand' && (req.method === 'POST' || req.method === 'GET')) {
       const body = req.method === 'POST' ? await req.text() : '';
       if (body.length > 16384) return json({ error: 'too large' }, 413);

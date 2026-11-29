@@ -1,5 +1,5 @@
 // 공기계 앱(Traccar Client·OsmAnd)이 보낸 위치를 읽어 버스별 최근 위치로 보관·조회하는 규칙
-export const KEEP = 20;            // 버스마다 최근 위치 20개만 둔다(지난 기록은 쌓지 않음)
+export const KEEP = 500;           // 버스마다 최근 위치 500개(정지 60초 간격이면 약 8시간)까지 둔다. 시험 분석용
 export const SERVE_SEC = 600;      // 조회는 최근 10분 것만 준다
 const FUTURE_SEC = 60;
 

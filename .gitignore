@@ -5,3 +5,5 @@ node_modules/
 assets/usw-*
 docs_img/
 .device-id.txt
+.history-key.txt
+.device-id-s26.txt
