@@ -9,7 +9,7 @@
 <div class="dummy">팀 핀포인트 시제품 · 학교 승인 전 · 더미 데이터</div>
 <div class="wrap"><div id="map" role="img" aria-label="통학버스 위치 지도"></div><p class="note" style="margin:-6px 4px 10px;font-size:11px">노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 시연용 더미</p><div id="main"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
-<script src="config.js"></script><script src="mapview.js"></script><script src="paths.js"></script><script src="data.js"></script><script src="eta.js"></script><script src="common.js"></script>
+<script src="config.js"></script><script src="mapview.js"></script><script src="paths.js"></script><script src="data.js"></script><script src="eta.js"></script><script src="common.js"></script><script src="replay.js"></script>
 <script>
 var el = Loc.el, sel = null;
 var SRC = { A: '버스에 둔 공기계', B: '버스 운행 시스템' };
@@ -104,6 +104,18 @@ var LIVE = /#live/.test(location.hash);
   }
   pull(); setInterval(pull, 5000);
 })();
+// 발표용: #replay 면 11/30 실제 기록(replay.js)을 시연 시계로 다시 흘려보낸다. 예 #replay=08:47&x=4 (08:47부터 4배속)
+var REPLAY = /#replay/.test(location.hash);
+(function () {
+  if (!REPLAY) return;
+  var P = LocReplay, h = location.hash, t = /replay=(\d\d):(\d\d)/.exec(h), x = /x=(\d+)/.exec(h), s4 = /sel=([a-z0-9]+)/.exec(h), i = 0;
+  sel = s4 ? s4[1] : 'byeongjeom';
+  Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.reset(t ? (+t[1]) * 3600 + (+t[2]) * 60 : 8 * 3600 + 47 * 60, x ? +x[1] : 4);
+  document.querySelector('.dummy').textContent = '팀 핀포인트 시제품 · 학교 승인 전 · 11/30 실제 이동 기록 재생(병점 셔틀 노선을 일반 차량으로 이동, 시각은 08:50 출발에 맞춤)';
+  document.querySelector('.note').textContent = '노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 시험 휴대폰이 실제로 보낸 기록';
+  function feed() { while (i < P.fixes.length && P.fixes[i][0] <= Loc.Clock.now()) { var f = P.fixes[i++]; Loc.Store.push({ busId: P.busId, lat: f[1], lng: f[2], ts: f[0], source: 'A' }); } }
+  feed(); setInterval(feed, 500);
+})();
 // 지도: config.js에 카카오 키가 있으면 카카오 지도, 없으면 오픈스트리트맵(mapview.js)
 var mv = null, layers = {}, shownSel = 'init';
 MapView.create(document.getElementById('map'), function (v, err) {
@@ -130,7 +142,7 @@ function drawMap() {
 function render() {
   drawMap();
   var m = document.getElementById('main'); m.innerHTML = '';
-  document.getElementById('clock').textContent = '지금 ' + Eta.clock(Loc.Clock.now()) + ' 기준 ' + (LIVE ? '(실제 시각)' : '(시연 시계)');
+  document.getElementById('clock').textContent = '지금 ' + Eta.clock(Loc.Clock.now()) + ' 기준 ' + (LIVE ? '(실제 시각)' : REPLAY ? '(실제 기록 재생)' : '(시연 시계)');
   var r = sel && LocData.ROUTES.find(function (x) { return x.id === sel; });
   var head = function (s) { return el('p', { class: 'sub', style: 'margin:14px 2px 8px;font-weight:700', text: s }); };
   var list = [head('무료 노선 · 병점')].concat(bjCard()).concat([head('유료 노선 · 송내 · 강남 · 사당')])
