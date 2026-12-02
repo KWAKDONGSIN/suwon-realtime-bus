@@ -42,9 +42,24 @@ export function toFix(r, devices, nowSec) {
   return { ok: true, fix };
 }
 
+// 두 위치 사이를 시속 162km(45m/s)보다 빠르게 옮겨 갔으면 GPS 튐으로 본다(11/30 시작 때 옛 위치 하나가 들어옴)
+const MAX_MPS = 45;
+function far(a, b) {
+  const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lng - a.lng) * r / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(x)) / Math.max(1, Math.abs(b.t - a.t)) > MAX_MPS;
+}
+
 // 보관 목록에 위치를 넣는다(같은 시각은 새 값으로 바꾸고 시간순 유지, 늦게 도착한 옛 위치도 제자리에)
 export function addFix(list, fix) {
-  return list.filter((f) => f.t !== fix.t).concat([fix]).sort((a, b) => a.t - b.t).slice(-KEEP);
+  const out = list.filter((f) => f.t !== fix.t).concat([fix]).sort((a, b) => a.t - b.t), n = out.length;
+  // 끝 세 점 중 둘이 서로 맞고 하나만 동떨어지면 그 하나를 뺀다(가운데 튐, 또는 맨 앞 옛 위치)
+  // shortcut: 끝 세 점만 본다. 늦게 와서 앞쪽에 끼어든 튄 점은 못 거름, 실제로 생기면 전체 검사로 바꾼다
+  if (n >= 3) {
+    const [a, b, c] = out.slice(-3);
+    if (far(a, b) && far(b, c) && !far(a, c)) out.splice(n - 2, 1);
+    else if (far(a, b) && far(a, c) && !far(b, c)) out.splice(n - 3, 1);
+  }
+  return out.slice(-KEEP);
 }
 
 export function recent(all, nowSec) {

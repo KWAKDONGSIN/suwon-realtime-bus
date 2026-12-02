@@ -61,3 +61,15 @@ test('조회는 최근 10분 것만', () => {
   const all = { a: [{ t: now - 700 }, { t: now - 10 }], b: [{ t: now - 900 }] };
   assert.deepEqual(recent(all, now), { a: [{ t: now - 10 }] });
 });
+
+test('보관: GPS 튐 거르기(가운데 튄 점, 맨 앞 옛 위치), 실제 이동은 남김', () => {
+  const p = (t, lat, lng) => ({ t, lat, lng });
+  let L = [p(0, 37.2, 127.0), p(10, 37.2, 127.002)];
+  L = addFix(L, p(20, 37.5, 126.7)); // 10초에 40km: 아직 판단 못 함
+  L = addFix(L, p(30, 37.2, 127.004)); // 앞뒤가 서로 맞음 → 가운데 튄 점 빠짐
+  assert.deepEqual(L.map((f) => f.t), [0, 10, 30]);
+  L = addFix([p(0, 37.5, 126.7), p(6, 37.2, 127.0)], p(16, 37.2, 127.002)); // 맨 앞이 옛 위치
+  assert.deepEqual(L.map((f) => f.t), [6, 16]);
+  L = addFix([p(0, 37.2, 127.0), p(10, 37.2, 127.0025)], p(20, 37.2, 127.005)); // 시속 80km 이동
+  assert.equal(L.length, 3);
+});
