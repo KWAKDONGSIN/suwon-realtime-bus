@@ -7,13 +7,32 @@
 <div class="top"><div class="brand"><img class="logo" src="assets/usw-logo.png" alt="수원대학교" onerror="this.remove()"><span class="sep"></span>
   <div><h1 id="title">실시간버스</h1><p id="clock"></p></div></div></div>
 <div class="dummy">팀 핀포인트 시제품 · 학교 승인 전 · 더미 데이터</div>
-<div class="wrap"><div id="map" role="img" aria-label="통학버스 위치 지도"></div><p class="note" style="margin:-6px 4px 10px;font-size:11px">노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 시연용 더미</p><div id="main"></div></div>
+<div class="wrap">
+<nav class="student-nav" aria-label="학생 화면 바로가기"><button type="button" id="go-service">운행 정보</button><button type="button" id="go-map">지도 보기</button></nav>
+<section aria-labelledby="service-title"><h2 id="service-title" class="student-heading" tabindex="-1">운행 정보</h2><button type="button" id="boarding-map" class="student-stop" hidden></button><div id="main"></div></section>
+<section aria-labelledby="map-title"><h2 id="map-title" class="student-heading" tabindex="-1">통학버스 지도</h2><div id="map" role="img" aria-label="통학버스 위치 지도"></div><p class="note" style="margin:-6px 4px 10px;font-size:11px">노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 시연용 더미</p><button type="button" id="back-service" class="student-stop">운행 정보로 돌아가기</button></section>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="config.js"></script><script src="mapview.js"></script><script src="paths.js"></script><script src="data.js"></script><script src="eta.js"></script><script src="common.js"></script><script src="replay.js"></script>
 <script>
 var el = Loc.el, sel = null, CHECKING = {}; // CHECKING: 서버가 튄 위치를 확인 중인 버스
 function est(r, now) { return CHECKING[r.id] ? { state: 'checking' } : Eta.estimate(r, Loc.Store.of(r.id), now); }
 var SRC = { A: '버스에 둔 공기계', B: '버스 운행 시스템' };
+function jumpTo(id) {
+  var target = document.getElementById(id);
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
+}
+function openMap(r) {
+  jumpTo('map-title');
+  if (r && mv) mv.focusStop(r.path[r.stopIndex]);
+}
+var boardingMap = document.getElementById('boarding-map');
+boardingMap.onclick = function () {
+  openMap(LocData.ROUTES.find(function (r) { return r.id === sel || r.group === sel; }));
+};
+document.getElementById('go-service').onclick = document.getElementById('back-service').onclick = function () { jumpTo('service-title'); };
+document.getElementById('go-map').onclick = function () { openMap(); };
 function card(r) {
   var f = Loc.Store.of(r.id), now = Loc.Clock.now(), e = est(r, now), last = f[f.length - 1];
   var tag, big, small;
@@ -22,7 +41,7 @@ function card(r) {
   else if (e.state === 'toStop') { var m = Math.max(0, Math.round((e.etaStop - now) / 60));
     tag = e.delayMin >= 2 ? ['late', e.delayMin + '분 지연'] : ['ok', '정시'];
     big = m <= 0 ? '곧 도착' : m + '분 뒤 도착'; small = '승차장 예상 ' + Eta.clock(e.etaStop) + ' (예정 ' + r.dep + ')'; }
-  else if (e.state === 'atStop') { tag = ['wait', r.free ? '탑승 중' : '승차장 도착']; big = r.free ? '지금 탈 수 있음' : '출발 대기'; small = r.free ? '약 ' + r.dep + ' 출발(관찰값) · 차면 먼저 출발' : r.dep + ' 출발 예정'; }
+  else if (e.state === 'atStop') { tag = ['wait', '승차장 도착']; big = '출발 대기'; small = r.free ? '약 ' + r.dep + ' 출발(관찰값) · 탑승 가능 여부는 현장에서 확인' : r.dep + ' 출발 예정'; }
   else if (e.state === 'toSchool') { tag = e.delayMin >= 2 ? ['late', '학교 ' + e.delayMin + '분 지연'] : ['ok', '운행 중'];
     big = '학교로 가는 중'; small = '학교 도착 예상 ' + Eta.clock(e.etaSchool); }
   else if (e.state === 'checking' || e.state === 'offRoute') { tag = ['none', '위치 확인 중']; big = '예상 시각 보류';
@@ -55,7 +74,7 @@ function bjSummary() {
   var at = st.filter(function (x) { return x.e.state === 'atStop'; })[0];
   var coming = st.filter(function (x) { return x.e.state === 'toStop'; })[0];
   var gone = st.filter(function (x) { return x.e.state === 'toSchool' || x.e.state === 'arrived'; }).length;
-  if (at) return { tag: ['wait', '탑승 중'], big: at.r.name.slice(-3) + ' 지금 탈 수 있음', small: '약 ' + at.r.dep + ' 출발(관찰값) · 차면 먼저 출발', allGone: false, gone: gone };
+  if (at) return { tag: ['wait', '승차장 도착'], big: at.r.name.slice(-3) + ' 출발 대기', small: '약 ' + at.r.dep + ' 출발(관찰값) · 탑승 가능 여부는 현장에서 확인', allGone: false, gone: gone };
   if (coming) { var m = Math.max(0, Math.round((coming.e.etaStop - now) / 60));
     return { tag: ['ok', gone + '대 출발'], big: coming.r.name.slice(-3) + ' ' + (m <= 0 ? '곧 도착' : m + '분 뒤 도착'), small: '승차장 예상 ' + Eta.clock(coming.e.etaStop), allGone: false, gone: gone }; }
   if (gone === st.length) return { tag: ['late', '모두 출발'], big: '08:50 회차 3대 모두 출발', small: LocData.ALT_BUS.next + ' · 아래 일반 버스를 타세요', allGone: true, gone: gone };
@@ -151,10 +170,13 @@ function render() {
   var m = document.getElementById('main'); m.innerHTML = '';
   document.getElementById('clock').textContent = '지금 ' + Eta.clock(Loc.Clock.now()) + ' 기준 ' + (LIVE ? '(실제 시각)' : REPLAY ? '(기록 재생 · 실시간 아님)' : '(시연 시계)');
   var r = sel && LocData.ROUTES.find(function (x) { return x.id === sel; });
+  var route = sel === 'byeongjeom' ? bjBuses()[0] : r;
+  boardingMap.hidden = !route;
+  if (route) boardingMap.textContent = route.stopName + ' 지도에서 보기';
   var head = function (s) { return el('p', { class: 'sub', style: 'margin:14px 2px 8px;font-weight:700', text: s }); };
   var list = [head('무료 노선 · 병점')].concat(bjCard()).concat([head('유료 노선 · 송내 · 강남 · 사당')])
     .concat(LocData.ROUTES.filter(function (x) { return !x.group; }).map(function (x) { return card(x).view; }))
-    .concat([el('p', { class: 'note', text: '노선을 누르면 자세히 볼 수 있습니다. 위치는 30초마다 갱신됩니다.' })]);
+    .concat([el('p', { class: 'note', text: '노선을 선택하면 운행 상태와 승차장 위치를 볼 수 있습니다.' })]);
   (sel === 'byeongjeom' ? bjDetail() : r ? detail(r) : list).forEach(function (n) { if (n) m.appendChild(n); });
 }
 Loc.on(render); setInterval(render, 1000); render();

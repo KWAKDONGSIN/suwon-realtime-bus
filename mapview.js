@@ -20,6 +20,7 @@
           school: function (p) { ov(p, schoolHtml()); },
           bus: function (p, name) { var o = ov(p, busHtml(name)); return { move: function (q) { o.setPosition(ll(q)); }, remove: function () { o.setMap(null); } }; },
           fit: function (pts) { var b = new K.LatLngBounds(); pts.forEach(function (p) { b.extend(ll(p)); }); map.setBounds(b, 20, 20, 20, 20); },
+          focusStop: function (p) { map.setLevel(3); map.setCenter(ll(p)); },
           name: 'kakao'
         });
       });
@@ -40,6 +41,7 @@
       bus: function (p, name) { var m = L.marker(p, { icon: icon(busHtml(name), 26) }).addTo(map).bindTooltip(name);
         return { move: function (q) { m.setLatLng(q); }, remove: function () { map.removeLayer(m); } }; },
       fit: function (pts) { map.fitBounds(L.latLngBounds(pts), { padding: [20, 20] }); },
+      focusStop: function (p) { map.setView(p, 16); },
       name: 'osm'
     });
   }

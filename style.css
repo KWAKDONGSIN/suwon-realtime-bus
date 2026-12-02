@@ -13,6 +13,11 @@ body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-seri
 .top h1 { font-size: 19px; margin: 0; } .top p { font-size: 13px; color: var(--sub); margin: 3px 0 0; }
 .dummy { background: #fde68a; color: #7c4a03; font-size: 12px; text-align: center; padding: 6px; font-weight: 700; }
 .wrap { padding: 14px; max-width: 520px; margin: 0 auto; }
+.student-nav { display: flex; gap: 8px; margin-bottom: 16px; }
+.student-nav button, .student-stop { min-height: 44px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 12px; background: #fff; color: var(--blue); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.student-nav button { flex: 1; }
+.student-stop { width: 100%; margin-bottom: 12px; }
+.student-heading { margin: 0 0 10px; color: var(--blue); font-size: 17px; scroll-margin-top: 14px; }
 .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 button.card { display: block; width: 100%; text-align: left; border: 0; font: inherit; color: inherit; cursor: pointer; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
