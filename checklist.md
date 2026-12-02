@@ -12,5 +12,8 @@
 - [x] 11/27 서버 구현: Worker(/api/v1/osmand Traccar 형식, /api/v1/buses), 학생 화면 `#live`, 로고 뺀 public 빌드, 시험 8개 통과, 로컬에서 위치 3건 → 학생 화면 표시 확인
 - [x] 11/27 배포 https://suwon-realtime-bus.dkmdkm999.workers.dev, 카카오 앱 JS SDK 도메인에 추가(카카오 지도 표시 확인)
 - [x] 11/27 공개 저장소 https://github.com/KWAKDONGSIN/suwon-realtime-bus
-- [ ] S10e에 Traccar Client 설치 → 배포 주소로 30분 걷기 시험(화면 끔·LTE, 배터리 기록) → 시연 영상 촬영
+- [x] 실기기 시험: S10e 한자리 14.6시간 끊김 0, S26 등교 11/30(실기기시험결과_20261130.md)
+- [x] 12/02 출발 직후 도착 예상 오류 수정, 실제 기록 오차 시험(평균 1.7분), 서버 튐 거르기, 학생 화면 #replay
+- [ ] Codex 독립 검토(../codex_검토요청_20261202.md) 반영
+- [ ] 시연 영상 촬영(#replay=08:47&x=4 화면 녹화)
 - [ ] 대안 버스 프록시(경기도 버스 API)는 아직 고정값
