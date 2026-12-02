@@ -39,8 +39,10 @@
     var ps = planSpeeds(r), depSec = hm(r.dep) * 60, last = fixes[fixes.length - 1];
     if (nowSec - last.ts > STALE_SEC) return { state: 'stale', ageSec: nowSec - last.ts };
     var pr = progress(r.path, [last.lat, last.lng]), s = pr.s, v = null;
-    var recent = fixes.filter(function (f) { return last.ts - f.ts <= 180; });
-    if (recent.length >= 2 && last.ts > recent[0].ts) v = (s - progress(r.path, [recent[0].lat, recent[0].lng]).s) / (last.ts - recent[0].ts);
+    // 학교로 가는 중이면 승차장에 서 있던 위치는 빼고 속도를 잰다(빼지 않으면 출발 직후 예상이 30분까지 늦어짐, 11/30 실측)
+    var from = s > ps.sStop + AT_STOP_M ? ps.sStop + AT_STOP_M : -Infinity;
+    var recent = fixes.filter(function (f) { return last.ts - f.ts <= 180 && (from < 0 || progress(r.path, [f.lat, f.lng]).s > from); });
+    if (recent.length >= 2 && last.ts - recent[0].ts >= 60) v = (s - progress(r.path, [recent[0].lat, recent[0].lng]).s) / (last.ts - recent[0].ts);
     // 최근 실제 속도를 쓰되 계획의 30%~시속 90km 사이로 묶음(정차·튐 방지)
     var vEst = function (plan) { return (v && v > 1) ? Math.min(Math.max(v, plan * 0.3), 25) : plan; };
     var out = { state: 'toStop', offRouteM: Math.round(pr.d), progressM: Math.round(s), ageSec: nowSec - last.ts };

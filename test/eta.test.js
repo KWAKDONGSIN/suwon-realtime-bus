@@ -56,4 +56,12 @@ ok(E.estimate(R('sadang'), [], at('07:00')).state === 'none', '운행 전');
   ok(E.estimate(b1, fixes(b1, '08:08', '08:33', d.byeongjeom1), at('08:33')).state === 'toSchool', '병점 1호차 08:33 출발함');
   const e3 = E.estimate(b3, fixes(b3, '08:28', '08:35', d.byeongjeom3), at('08:35'));
   ok(e3.state === 'toStop' && e3.delayMin === 0, '병점 3호차 08:35 오는 중·지연 없음'); }
+// 12) 실제 기록(11/30 병점역후문→수원대) 재생: 위치마다 예측한 학교 도착과 실제 도착의 차이
+{ const P = require('../replay.js'), r = R(P.busId), F = P.fixes.map(([ts, lat, lng]) => ({ ts, lat, lng }));
+  const est = F.map((f, i) => E.estimate(r, F.slice(Math.max(0, i - 19), i + 1), f.ts)); // 화면 저장소처럼 최근 20개
+  const arr = F[est.findIndex(e => e.state === 'arrived')].ts;
+  const errs = est.filter(e => e.etaSchool != null).map(e => Math.abs(e.etaSchool - arr) / 60);
+  const mae = errs.reduce((a, x) => a + x, 0) / errs.length, max = Math.max(...errs);
+  console.log('실제 기록 도착 예상 오차: 평균 ' + mae.toFixed(1) + '분, 최대 ' + max.toFixed(1) + '분, 3분 이내 ' + errs.filter(x => x <= 3).length + '/' + errs.length);
+  ok(mae <= 2 && max <= 6, '실제 기록 오차 평균 2분·최대 6분 이내'); }
 console.log('통과 ' + n + '개');
