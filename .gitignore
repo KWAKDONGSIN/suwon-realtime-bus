@@ -7,3 +7,4 @@ docs_img/
 .device-id.txt
 .history-key.txt
 .device-id-s26.txt
+*.local.js

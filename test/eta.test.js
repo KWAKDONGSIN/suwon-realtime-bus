@@ -56,12 +56,27 @@ ok(E.estimate(R('sadang'), [], at('07:00')).state === 'none', '운행 전');
   ok(E.estimate(b1, fixes(b1, '08:08', '08:33', d.byeongjeom1), at('08:33')).state === 'toSchool', '병점 1호차 08:33 출발함');
   const e3 = E.estimate(b3, fixes(b3, '08:28', '08:35', d.byeongjeom3), at('08:35'));
   ok(e3.state === 'toStop' && e3.delayMin === 0, '병점 3호차 08:35 오는 중·지연 없음'); }
-// 12) 실제 기록(11/30 병점역후문→수원대) 재생: 위치마다 예측한 학교 도착과 실제 도착의 차이
-{ const P = require('../replay.js'), r = R(P.busId), F = P.fixes.map(([ts, lat, lng]) => ({ ts, lat, lng }));
+// 12) 주행 기록 재생: 위치마다 예측한 학교 도착과 도착(학교 정류장 150m 안 첫 위치)의 차이.
+//     실제 기록(test/replay-real.local.js, git 제외)이 있으면 그것으로, 없으면 공개용 합성 기록으로 잰다
+{ let P; try { P = require('./replay-real.local.js'); } catch (e) { P = require('../replay.js'); }
+  const r = R(P.busId), F = P.fixes.map(([ts, lat, lng]) => ({ ts, lat, lng }));
   const est = F.map((f, i) => E.estimate(r, F.slice(Math.max(0, i - 19), i + 1), f.ts)); // 화면 저장소처럼 최근 20개
   const arr = F[est.findIndex(e => e.state === 'arrived')].ts;
   const errs = est.filter(e => e.etaSchool != null).map(e => Math.abs(e.etaSchool - arr) / 60);
   const mae = errs.reduce((a, x) => a + x, 0) / errs.length, max = Math.max(...errs);
-  console.log('실제 기록 도착 예상 오차: 평균 ' + mae.toFixed(1) + '분, 최대 ' + max.toFixed(1) + '분, 3분 이내 ' + errs.filter(x => x <= 3).length + '/' + errs.length);
-  ok(mae <= 2 && max <= 6, '실제 기록 오차 평균 2분·최대 6분 이내'); }
+  console.log((P.synthetic ? '합성' : '실제') + ' 기록 도착 예상 오차: 평균 ' + mae.toFixed(1) + '분, 최대 ' + max.toFixed(1) + '분, 3분 이내 ' + errs.filter(x => x <= 3).length + '/' + errs.length);
+  ok(mae <= 2 && max <= 6, '기록 재생 오차 평균 2분·최대 6분 이내'); }
+// 13) 승차장에 그대로 서 있으면 예정 출발이 지나도 출발로 보지 않는다(Codex 재현: 예전엔 120초 뒤 toSchool)
+{ const r = R('byeongjeom3'), p = r.path[r.stopIndex], f = [];
+  for (let t = at('08:45'); t <= at('09:00'); t += 30) f.push({ lat: p[0], lng: p[1], ts: t });
+  ok(E.estimate(r, f, at('09:00')).state === 'atStop', '출발 10분 지나도 정차 중이면 atStop');
+  // 승차장 구역 밖 위치가 하나뿐이면(튐일 수 있음) 아직 출발 아님, 두 번 연속이면 출발
+  const q = E.pointAt(r.path, E.planSpeeds(r).sStop + 400), g = f.concat([{ lat: q[0], lng: q[1], ts: at('09:00') + 10 }]);
+  ok(E.estimate(r, g, at('09:00') + 10).state === 'atStop', '구역 밖 1번은 아직 정차');
+  const q2 = E.pointAt(r.path, E.planSpeeds(r).sStop + 600);
+  ok(E.estimate(r, g.concat([{ lat: q2[0], lng: q2[1], ts: at('09:00') + 20 }]), at('09:00') + 20).state === 'toSchool', '구역 밖 2번 연속이면 출발'); }
+// 14) 노선에서 300m 넘게 벗어나면 예상 보류
+{ const r = R('byeongjeom3'), p = r.path[r.stopIndex];
+  const e = E.estimate(r, [{ lat: p[0] + 0.01, lng: p[1], ts: at('08:40') }], at('08:40'));
+  ok(e.state === 'offRoute' && e.etaSchool === undefined && e.offRouteM > 300, '노선 밖이면 예상 없음: ' + e.offRouteM + 'm'); }
 console.log('통과 ' + n + '개');

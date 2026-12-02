@@ -1,6 +1,6 @@
 // 위치→노선 진행 거리·도착 예상·지연·끊김 판정과 더미 주행(A안·B안 공통) 순수 함수
 (function (root) {
-  var STALE_SEC = 180, AT_STOP_M = 150;
+  var STALE_SEC = 180, AT_STOP_M = 150, OFF_ROUTE_M = 300;
   function hav(a, b) {
     var R = 6371000, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
     var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
@@ -39,6 +39,9 @@
     var ps = planSpeeds(r), depSec = hm(r.dep) * 60, last = fixes[fixes.length - 1];
     if (nowSec - last.ts > STALE_SEC) return { state: 'stale', ageSec: nowSec - last.ts };
     var pr = progress(r.path, [last.lat, last.lng]), s = pr.s, v = null;
+    if (pr.d > OFF_ROUTE_M) return { state: 'offRoute', offRouteM: Math.round(pr.d), ageSec: nowSec - last.ts }; // 노선 밖이면 예상 보류
+    // 출발은 예정 시각이 아니라 위치로 판정: 승차장 구역 밖 위치가 두 번 연속이어야 떠난 것으로 본다(정차 중 튐 방지)
+    var prev = fixes[fixes.length - 2], left = s > ps.sStop + AT_STOP_M && (!prev || progress(r.path, [prev.lat, prev.lng]).s > ps.sStop + AT_STOP_M);
     // 학교로 가는 중이면 승차장에 서 있던 위치는 빼고 속도를 잰다(빼지 않으면 출발 직후 예상이 30분까지 늦어짐, 11/30 실측)
     var from = s > ps.sStop + AT_STOP_M ? ps.sStop + AT_STOP_M : -Infinity;
     var recent = fixes.filter(function (f) { return last.ts - f.ts <= 180 && (from < 0 || progress(r.path, [f.lat, f.lng]).s > from); });
@@ -50,7 +53,7 @@
       out.etaStop = last.ts + (ps.sStop - s) / vEst(ps.v1);
       out.delayMin = Math.max(0, Math.round((out.etaStop - depSec) / 60));
       out.etaSchool = Math.max(out.etaStop + 60, depSec) + (ps.sEnd - ps.sStop) / ps.v2;
-    } else if (s <= ps.sStop + AT_STOP_M && last.ts < depSec + 120) {
+    } else if (!left) {
       out.state = 'atStop'; out.delayMin = 0; out.etaSchool = Math.max(last.ts, depSec) + (ps.sEnd - ps.sStop) / ps.v2;
     } else if (s >= ps.sEnd - AT_STOP_M) {
       out.state = 'arrived';
