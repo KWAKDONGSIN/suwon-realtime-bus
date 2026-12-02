@@ -50,23 +50,31 @@ function far(a, b) {
 }
 
 // 보관 목록에 위치를 넣는다(같은 시각은 새 값으로 바꾸고 시간순 유지, 늦게 도착한 옛 위치도 제자리에)
+// 받은 위치는 지우지 않고 원본 그대로 둔다(튐 판정은 내보낼 때 settle에서)
 export function addFix(list, fix) {
-  const out = list.filter((f) => f.t !== fix.t).concat([fix]).sort((a, b) => a.t - b.t), n = out.length;
-  // 끝 세 점 중 둘이 서로 맞고 하나만 동떨어지면 그 하나를 뺀다(가운데 튐, 또는 맨 앞 옛 위치)
-  // shortcut: 끝 세 점만 본다. 늦게 와서 앞쪽에 끼어든 튄 점은 못 거름, 실제로 생기면 전체 검사로 바꾼다
-  if (n >= 3) {
-    const [a, b, c] = out.slice(-3);
-    if (far(a, b) && far(b, c) && !far(a, c)) out.splice(n - 2, 1);
-    else if (far(a, b) && far(a, c) && !far(b, c)) out.splice(n - 3, 1);
+  return list.filter((f) => f.t !== fix.t).concat([fix]).sort((a, b) => a.t - b.t).slice(-KEEP);
+}
+
+// 학생 화면에 내보낼 위치를 고른다. 이어지는 위치끼리 덩어리로 나누고, 앞뒤 덩어리가 서로 맞으면 사이의 짧은 덩어리(2개 이하)는 튐으로 버린다.
+// 마지막 덩어리가 3개 이상이거나(튐 뒤 확인됨) 덩어리가 하나뿐이면서 2개 이상이면 내보내고, 아니면 '위치 확인 중'(첫 위치·긴 공백 뒤 포함)
+export function settle(list) {
+  const R = [];
+  for (const f of list) { const cur = R[R.length - 1]; if (cur && !far(cur[cur.length - 1], f)) cur.push(f); else R.push([f]); }
+  for (let i = 1; i < R.length - 1;) {
+    if (R[i].length <= 2 && !far(R[i - 1][R[i - 1].length - 1], R[i + 1][0])) R.splice(i - 1, 3, R[i - 1].concat(R[i + 1]));
+    else i++;
   }
-  return out.slice(-KEEP);
+  const last = R[R.length - 1] || [];
+  return (last.length >= 3 || (R.length === 1 && last.length >= 2)) ? { fixes: last, checking: false } : { fixes: [], checking: true };
 }
 
 export function recent(all, nowSec) {
-  const res = {};
+  const buses = {}, checking = [];
   for (const [busId, list] of Object.entries(all)) {
     const keep = list.filter((f) => nowSec - f.t <= SERVE_SEC);
-    if (keep.length) res[busId] = keep;
+    if (!keep.length) continue;
+    const s = settle(keep);
+    if (s.checking) checking.push(busId); else buses[busId] = s.fixes;
   }
-  return res;
+  return { buses, checking };
 }

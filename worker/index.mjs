@@ -10,7 +10,7 @@ export class BusHub extends DurableObject {
   async fetch(req) {
     const nowSec = Date.now() / 1000;
     const all = (await this.ctx.storage.get('fixes')) || {};
-    if (req.method === 'GET') return json({ serverTime: Math.round(nowSec), buses: new URL(req.url).pathname === '/history' ? all : recent(all, nowSec) });
+    if (req.method === 'GET') return json(new URL(req.url).pathname === '/history' ? { serverTime: Math.round(nowSec), buses: all } : { serverTime: Math.round(nowSec), ...recent(all, nowSec) });
     const { fixes } = await req.json();
     for (const f of fixes) all[f.busId] = addFix(all[f.busId] || [], f);
     await this.ctx.storage.put('fixes', all);

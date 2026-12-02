@@ -11,10 +11,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="config.js"></script><script src="mapview.js"></script><script src="paths.js"></script><script src="data.js"></script><script src="eta.js"></script><script src="common.js"></script><script src="replay.js"></script>
 <script>
-var el = Loc.el, sel = null;
+var el = Loc.el, sel = null, CHECKING = {}; // CHECKING: 서버가 튄 위치를 확인 중인 버스
+function est(r, now) { return CHECKING[r.id] ? { state: 'checking' } : Eta.estimate(r, Loc.Store.of(r.id), now); }
 var SRC = { A: '버스에 둔 공기계', B: '버스 운행 시스템' };
 function card(r) {
-  var f = Loc.Store.of(r.id), now = Loc.Clock.now(), e = Eta.estimate(r, f, now), last = f[f.length - 1];
+  var f = Loc.Store.of(r.id), now = Loc.Clock.now(), e = est(r, now), last = f[f.length - 1];
   var tag, big, small;
   if (e.state === 'none') { tag = ['none', '운행 전']; big = '위치 정보 없음'; small = '차고지 출발 ' + r.depotLeave + ' 예정'; }
   else if (e.state === 'stale') { tag = ['none', '위치 확인 안 됨']; big = '예상 시각 없음'; small = Math.round(e.ageSec / 60) + '분 동안 위치가 오지 않음'; }
@@ -24,6 +25,8 @@ function card(r) {
   else if (e.state === 'atStop') { tag = ['wait', r.free ? '탑승 중' : '승차장 도착']; big = r.free ? '지금 탈 수 있음' : '출발 대기'; small = r.free ? '약 ' + r.dep + ' 출발(관찰값) · 차면 먼저 출발' : r.dep + ' 출발 예정'; }
   else if (e.state === 'toSchool') { tag = e.delayMin >= 2 ? ['late', '학교 ' + e.delayMin + '분 지연'] : ['ok', '운행 중'];
     big = '학교로 가는 중'; small = '학교 도착 예상 ' + Eta.clock(e.etaSchool); }
+  else if (e.state === 'checking' || e.state === 'offRoute') { tag = ['none', '위치 확인 중']; big = '예상 시각 보류';
+    small = e.state === 'offRoute' ? '노선에서 ' + e.offRouteM + 'm 벗어난 위치' : '평소와 동떨어진 위치가 들어와 다음 위치로 확인 중'; }
   else { tag = ['ok', '도착']; big = '학교 도착'; small = ''; }
   var full = Loc.Events.all()[r.id];
   if (full && (e.state === 'toSchool' || e.state === 'arrived')) { tag = ['late', '만석 출발']; small = Eta.clock(full.fullAt) + ' 만석으로 출발 · ' + small; }
@@ -48,7 +51,7 @@ function detail(r) {
 // 병점 아침 3대(08:30·08:40·08:50 차례 출발): 지금 탈 수 있는 차, 만석 출발, 놓쳤을 때 일반 버스
 function bjBuses() { return LocData.ROUTES.filter(function (r) { return r.group === 'byeongjeom'; }); }
 function bjSummary() {
-  var now = Loc.Clock.now(), st = bjBuses().map(function (r) { return { r: r, e: Eta.estimate(r, Loc.Store.of(r.id), now) }; });
+  var now = Loc.Clock.now(), st = bjBuses().map(function (r) { return { r: r, e: est(r, now) }; });
   var at = st.filter(function (x) { return x.e.state === 'atStop'; })[0];
   var coming = st.filter(function (x) { return x.e.state === 'toStop'; })[0];
   var gone = st.filter(function (x) { return x.e.state === 'toSchool' || x.e.state === 'arrived'; }).length;
@@ -56,6 +59,8 @@ function bjSummary() {
   if (coming) { var m = Math.max(0, Math.round((coming.e.etaStop - now) / 60));
     return { tag: ['ok', gone + '대 출발'], big: coming.r.name.slice(-3) + ' ' + (m <= 0 ? '곧 도착' : m + '분 뒤 도착'), small: '승차장 예상 ' + Eta.clock(coming.e.etaStop), allGone: false, gone: gone }; }
   if (gone === st.length) return { tag: ['late', '모두 출발'], big: '08:50 회차 3대 모두 출발', small: LocData.ALT_BUS.next + ' · 아래 일반 버스를 타세요', allGone: true, gone: gone };
+  var g = st.filter(function (x) { return x.e.state === 'toSchool' || x.e.state === 'arrived'; });
+  if (gone) return { tag: ['ok', gone + '대 출발'], big: g[g.length - 1].r.name.slice(-3) + ' ' + (g[g.length - 1].e.state === 'arrived' ? '학교 도착' : '학교로 가는 중'), small: '나머지 차는 위치 정보 없음', allGone: false, gone: gone };
   var b1 = bjBuses()[0]; return { tag: ['none', '운행 전'], big: '08:50 회차 운행 전', small: '1호차 약 ' + b1.dep + ' 출발(관찰값)', allGone: false, gone: gone };
 }
 function altBox(n) {
@@ -92,27 +97,29 @@ var LIVE = /#live/.test(location.hash);
 (function () {
   if (!LIVE) return;
   var s3 = /sel=([a-z0-9]+)/.exec(location.hash); if (s3) sel = s3[1];
-  Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.real();
+  Loc.isolate(); Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.real();
   document.querySelector('.dummy').textContent = '팀 핀포인트 시제품 · 학교 승인 전 · 시험 기기의 실제 위치';
   document.querySelector('.note').textContent = '노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 시험 기기가 보낸 실제 위치';
   function kst(t) { return ((t + 9 * 3600) % 86400 + 86400) % 86400; }
   function pull() {
     fetch('/api/v1/buses', { cache: 'no-store' }).then(function (res) { return res.json(); }).then(function (d) {
+      CHECKING = {}; (d.checking || []).forEach(function (id) { CHECKING[id] = 1; });
+      Loc.Store.clear(); // 서버가 확인한 위치만 그대로 따른다(튐으로 빠진 위치가 화면에 남지 않게)
       Object.keys(d.buses).forEach(function (id) { d.buses[id].forEach(function (f) {
         Loc.Store.push({ busId: id, lat: f.lat, lng: f.lng, ts: kst(f.t), source: 'A', batt: f.batt == null ? null : f.batt }); }); });
     }).catch(function () {});
   }
   pull(); setInterval(pull, 5000);
 })();
-// 발표용: #replay 면 11/30 실제 기록(replay.js)을 시연 시계로 다시 흘려보낸다. 예 #replay=08:47&x=4 (08:47부터 4배속)
+// 발표용: #replay 면 합성 주행 기록(replay.js)을 이 탭 안에서만 시연 시계로 다시 흘려보낸다. 예 #replay=08:47&x=4 (08:47부터 4배속)
 var REPLAY = /#replay/.test(location.hash);
 (function () {
   if (!REPLAY) return;
   var P = LocReplay, h = location.hash, t = /replay=(\d\d):(\d\d)/.exec(h), x = /x=(\d+)/.exec(h), s4 = /sel=([a-z0-9]+)/.exec(h), i = 0;
   sel = s4 ? s4[1] : 'byeongjeom';
-  Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.reset(t ? (+t[1]) * 3600 + (+t[2]) * 60 : 8 * 3600 + 47 * 60, x ? +x[1] : 4);
-  document.querySelector('.dummy').textContent = '팀 핀포인트 시제품 · 학교 승인 전 · 11/30 실제 이동 기록 재생(병점 셔틀 노선을 일반 차량으로 이동, 시각은 08:50 출발에 맞춤)';
-  document.querySelector('.note').textContent = '노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 시험 휴대폰이 실제로 보낸 기록';
+  Loc.isolate(); Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.reset(t ? (+t[1]) * 3600 + (+t[2]) * 60 : 8 * 3600 + 47 * 60, x ? +x[1] : 4);
+  document.querySelector('.dummy').textContent = '팀 핀포인트 시제품 · 학교 승인 전 · 기록 재생(실시간 아님): 실측 주행 1회의 시간 흐름을 노선 위에 옮긴 합성 기록';
+  document.querySelector('.note').textContent = '노선 경로: © OpenStreetMap 기여자(OSRM) · 버스 위치는 재생용 합성 기록(개인 좌표 없음)';
   function feed() { while (i < P.fixes.length && P.fixes[i][0] <= Loc.Clock.now()) { var f = P.fixes[i++]; Loc.Store.push({ busId: P.busId, lat: f[1], lng: f[2], ts: f[0], source: 'A' }); } }
   feed(); setInterval(feed, 500);
 })();
@@ -142,7 +149,7 @@ function drawMap() {
 function render() {
   drawMap();
   var m = document.getElementById('main'); m.innerHTML = '';
-  document.getElementById('clock').textContent = '지금 ' + Eta.clock(Loc.Clock.now()) + ' 기준 ' + (LIVE ? '(실제 시각)' : REPLAY ? '(실제 기록 재생)' : '(시연 시계)');
+  document.getElementById('clock').textContent = '지금 ' + Eta.clock(Loc.Clock.now()) + ' 기준 ' + (LIVE ? '(실제 시각)' : REPLAY ? '(기록 재생 · 실시간 아님)' : '(시연 시계)');
   var r = sel && LocData.ROUTES.find(function (x) { return x.id === sel; });
   var head = function (s) { return el('p', { class: 'sub', style: 'margin:14px 2px 8px;font-weight:700', text: s }); };
   var list = [head('무료 노선 · 병점')].concat(bjCard()).concat([head('유료 노선 · 송내 · 강남 · 사당')])

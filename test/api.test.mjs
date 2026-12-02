@@ -1,7 +1,7 @@
 // 위치 받기 규칙 자체 시험: node --test test/api.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readReports, toFix, addFix, recent, KEEP } from '../worker/api.mjs';
+import { readReports, toFix, addFix, recent, settle, KEEP } from '../worker/api.mjs';
 
 const dev = { 'pp-s10e-test': 'songnae2' };
 const now = 1795600000;
@@ -57,19 +57,20 @@ test('보관: 시간순·중복 제거·최근 KEEP개', () => {
   assert.equal(list[list.length - 1].x, 1);
 });
 
-test('조회는 최근 10분 것만', () => {
-  const all = { a: [{ t: now - 700 }, { t: now - 10 }], b: [{ t: now - 900 }] };
-  assert.deepEqual(recent(all, now), { a: [{ t: now - 10 }] });
+test('조회는 최근 10분 것만, 첫 위치 하나뿐이면 확인 중', () => {
+  const all = { a: [{ t: now - 700 }, { t: now - 20 }, { t: now - 10 }], b: [{ t: now - 900 }], c: [{ t: now - 5 }] };
+  assert.deepEqual(recent(all, now), { buses: { a: [{ t: now - 20 }, { t: now - 10 }] }, checking: ['c'] });
 });
 
-test('보관: GPS 튐 거르기(가운데 튄 점, 맨 앞 옛 위치), 실제 이동은 남김', () => {
-  const p = (t, lat, lng) => ({ t, lat, lng });
-  let L = [p(0, 37.2, 127.0), p(10, 37.2, 127.002)];
-  L = addFix(L, p(20, 37.5, 126.7)); // 10초에 40km: 아직 판단 못 함
-  L = addFix(L, p(30, 37.2, 127.004)); // 앞뒤가 서로 맞음 → 가운데 튄 점 빠짐
-  assert.deepEqual(L.map((f) => f.t), [0, 10, 30]);
-  L = addFix([p(0, 37.5, 126.7), p(6, 37.2, 127.0)], p(16, 37.2, 127.002)); // 맨 앞이 옛 위치
-  assert.deepEqual(L.map((f) => f.t), [6, 16]);
-  L = addFix([p(0, 37.2, 127.0), p(10, 37.2, 127.0025)], p(20, 37.2, 127.005)); // 시속 80km 이동
-  assert.equal(L.length, 3);
+test('내보내기: 튄 위치는 확인 전에 안 보내고, 정상 위치는 지우지 않음', () => {
+  const G = (t) => ({ t, lat: 37.2, lng: 127.0 + t * 0.00002 }), X = (t) => ({ t, lat: 37.5, lng: 126.7 }), ts = (s) => s.checking ? 'checking' : s.fixes.map((f) => f.t).join(',');
+  assert.equal(ts(settle([G(0), G(10)])), '0,10'); // 평소
+  assert.equal(ts(settle([X(0), G(6), G(16)])), 'checking'); // 맨 앞 옛 위치: 아직 확인 중
+  assert.equal(ts(settle([X(0), G(6), G(16), G(26)])), '6,16,26'); // 3번 이어지면 확정
+  assert.equal(ts(settle([G(0), G(10), X(20)])), 'checking'); // 튄 점이 막 들어옴
+  assert.equal(ts(settle([G(0), G(10), X(20), G(30)])), '0,10,30'); // 앞뒤가 맞아 튄 점만 빠짐
+  assert.equal(ts(settle([G(0), G(10), X(20), X(30)])), 'checking'); // 연속 튐: 노출도 삭제도 안 함
+  assert.equal(ts(settle([G(0), G(10), X(20), X(30), G(40)])), '0,10,40');
+  let L = []; for (const f of [G(0), G(10), X(20), X(30)]) L = addFix(L, f);
+  assert.equal(L.length, 4); // 원본은 그대로 보관
 });

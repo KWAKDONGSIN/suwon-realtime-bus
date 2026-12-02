@@ -1,8 +1,9 @@
 // 시연용 가상 시계·위치 저장소·탭 간 전달(BroadcastChannel+localStorage). 실제 운영에선 서버 API가 이 자리를 맡는다
 (function (root) {
   var CK = 'loc-clock', FK = 'loc-fixes', ch = ('BroadcastChannel' in root) ? new BroadcastChannel('mirita-loc') : null;
-  function read(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var mem = null; // isolate() 뒤에는 이 탭 메모리에만 둔다(재생·실시간 화면이 다른 탭의 시연을 지우지 않게)
+  function read(k, d) { if (mem) return k in mem ? mem[k] : d; try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function write(k, v) { if (mem) { mem[k] = v; return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   var Clock = {
     get: function () { return read(CK, null) || Clock.reset(7 * 3600 + 35 * 60, 10); },
     reset: function (virtSec, speed) { var c = { realBase: Date.now(), virtBase: virtSec, speed: speed }; write(CK, c); notify('clock'); return c; },
@@ -27,7 +28,7 @@
     clear: function () { write(EK, {}); notify('event'); }
   };
   var subs = [];
-  function notify(kind) { if (ch) ch.postMessage(kind); subs.forEach(function (f) { f(kind); }); }
+  function notify(kind) { if (ch && !mem) ch.postMessage(kind); subs.forEach(function (f) { f(kind); }); }
   function on(f) { subs.push(f); if (ch) ch.onmessage = function (e) { subs.forEach(function (g) { g(e.data); }); };
     root.addEventListener('storage', function () { f('storage'); }); }
   function el(tag, attrs, kids) {
@@ -36,5 +37,5 @@
     (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return e;
   }
-  root.Loc = { Clock: Clock, Store: Store, Events: Events, on: on, el: el };
+  root.Loc = { Clock: Clock, Store: Store, Events: Events, on: on, el: el, isolate: function () { mem = {}; } };
 })(this);
