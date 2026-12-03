@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- B안 사이트: 버스 회사 GPS 연동 방식 설명(학교가 할 일·비용·확인할 것)과 연동 모의 화면+학생 화면 시연 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B안 · 버스 회사 GPS | 수원대 실시간버스</title><link rel="icon" href="assets/usw-emblem.png"><link rel="stylesheet" href="style.css">
+<style>.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}iframe{width:100%;height:760px;border:1px solid #cbd5e1;border-radius:14px;background:#fff}
+.info{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.info h3{margin:0 0 6px;font-size:15px;color:var(--blue)}.info ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7}
+@media(max-width:820px){.grid,.info{grid-template-columns:1fr}iframe{height:640px}}</style></head>
+<body>
+<div class="top gray"><div class="brand"><img class="logo" src="assets/usw-logo.png" alt="수원대학교" onerror="this.remove()"><span class="sep"></span>
+  <div><h1>B안 · 버스 회사 GPS를 받는다</h1><p>버스 회사 운행 시스템의 위치를 서버가 받아 옵니다 · <a href="./">← 안 고르기</a> · <a href="plan-a.html">A안 보기</a></p></div></div></div>
+<div class="dummy">팀 핀포인트 시제품 · 학교 승인 전 · 가상 업체 응답으로 모의(실제 업체 연동 전)</div>
+<div class="wrap" style="max-width:none">
+  <div class="info">
+    <div class="card"><h3>어떻게 동작하나</h3><ul>
+      <li>버스 회사 운행관리(GPS) 시스템이 이미 차량 위치를 가짐</li>
+      <li>우리 서버가 30초마다 그 위치를 받아 옴</li>
+      <li>차량 번호를 노선·호차에 짝지어 학생 화면에 표시</li>
+      <li>학생 화면·도착 예상은 A안과 같음</li></ul></div>
+    <div class="card"><h3>학교·기사님이 할 일, 비용</h3><ul>
+      <li>학교: 버스 회사에 "GPS 위치를 받을 수 있는지" 문의</li>
+      <li>기사님: 할 일 없음</li>
+      <li>비용: 기기 0원, 업체 연동 비용은 업체 확인 필요</li>
+      <li>서버·지도 0원, 기사님 정보 저장 안 함</li></ul></div>
+    <div class="card"><h3>버스 회사에 확인할 것</h3><ul>
+      <li>차량에 GPS(관제 단말)가 있는가</li>
+      <li>위치를 API·파일로 넘겨줄 수 있는가, 몇 초 간격인가</li>
+      <li>비용·계약 조건</li>
+      <li>형식이 정해지면 변환기 파일 하나(adapter-b.js)만 바꿈</li></ul></div>
+  </div>
+  <div class="card ctl"><b>시연</b> 왼쪽에서 "연동 시작"을 누르면 가상 업체 응답이 변환되어 오른쪽 학생 화면에 버스가 움직입니다.
+    <span style="width:12px"></span>시연 시계 <b id="clk"></b>
+    <button class="small-btn" onclick="Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.reset(7*3600+35*60, speed())">07:35로 처음부터</button>
+    배속 <select id="sp" onchange="Loc.Clock.setSpeed(speed())"><option>1</option><option selected>10</option><option>30</option></select></div>
+  <div class="grid"><iframe src="b.html" title="B안 운행 시스템 연동 화면"></iframe><iframe src="student.html" title="학생 화면"></iframe></div>
+</div>
+<script src="eta.js"></script><script src="common.js"></script>
+<script>
+function speed() { return +document.getElementById('sp').value; }
+Loc.Store.clear(); Loc.Events.clear(); Loc.Clock.reset(7 * 3600 + 35 * 60, 10); // 열 때마다 깨끗하게(다른 안의 위치가 섞이지 않게)
+setInterval(function () { document.getElementById('clk').textContent = Eta.clock(Loc.Clock.now()); }, 500);
+</script></body></html>
